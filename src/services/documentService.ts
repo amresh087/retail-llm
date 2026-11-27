@@ -7,6 +7,8 @@ export interface DocumentRecord {
   tenant: string;
   transactionTypeCode?: string;
   mappingType?: string;
+  outputFormat?: string;
+  direction?: string;
   version: string;
   status: string;
   contentType?: string;
@@ -19,6 +21,8 @@ interface DocumentPayload {
   tenant?: string;
   transactionTypeCode?: string;
   mappingType?: string;
+  outputFormat?: string;
+  direction?: string;
   version?: string;
   status?: string;
   contentType?: string;
@@ -31,6 +35,8 @@ interface DocumentApiResponse {
   tenant?: string;
   transactionTypeCode?: string;
   mappingType?: string;
+  outputFormat?: string;
+  direction?: string;
   version?: string;
   status?: string;
   contentType?: string;
@@ -60,6 +66,8 @@ const normalizeDocument = (doc: DocumentApiResponse): DocumentRecord => ({
   tenant: doc.tenant ?? 'Unknown',
   transactionTypeCode: doc.transactionTypeCode ?? '',
   mappingType: doc.mappingType ?? '',
+  outputFormat: doc.outputFormat ?? '',
+  direction: doc.direction ?? '',
   version: doc.version ?? 'v1',
   status: doc.status ?? 'Indexed',
   contentType: doc.contentType,
@@ -89,6 +97,8 @@ export const documentService = {
     if (payload.version) formData.append('version', payload.version);
     if (payload.status) formData.append('status', payload.status);
     if (payload.mappingType) formData.append('mappingType', payload.mappingType);
+    if (payload.outputFormat) formData.append('outputFormat', payload.outputFormat);
+    if (payload.direction) formData.append('direction', payload.direction);
     if (payload.contentType) formData.append('contentType', payload.contentType);
 
     const response = await api.post('/documents/upload', formData, {

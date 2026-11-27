@@ -35,6 +35,8 @@ type ArtifactDetails = {
 const EDITransform = () => {
   const [selectedTenant, setSelectedTenant] = useState('');
   const [selectedType, setSelectedType] = useState('');
+  const [selectedOutputFormat, setSelectedOutputFormat] = useState('');
+  const [selectedDirection, setSelectedDirection] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
@@ -447,8 +449,8 @@ const EDITransform = () => {
   };
 
   const handleTransform = async () => {
-    if (!selectedTenant || !selectedType || !file) {
-      setError('Please select a tenant, transaction type, and EDI file.');
+    if (!selectedTenant || !selectedType || !selectedOutputFormat || !selectedDirection || !file) {
+      setError('Please select a tenant, transaction type, output format, direction, and EDI file.');
       return;
     }
 
@@ -464,6 +466,8 @@ const EDITransform = () => {
         type: extension === 'txt' ? 'TXT' : extension === 'xml' ? 'XML' : 'EDI',
         tenant: selectedTenant,
         transactionTypeCode: selectedType,
+        outputFormat: selectedOutputFormat,
+        direction: selectedDirection,
         mappingType: 'edi-to-xml',
         version: 'v1',
         status: 'Indexed',
@@ -831,6 +835,22 @@ const EDITransform = () => {
                       ))}
                     </Form.Select>
                   </Form.Group>
+                  <Form.Group className="mt-3">
+                    <Form.Label className="small fw-semibold">Output format</Form.Label>
+                    <Form.Select value={selectedOutputFormat} onChange={(e) => setSelectedOutputFormat(e.target.value)} required>
+                      <option value="">Choose output format</option>
+                      <option value="SAP_IDOC_XML">SAP-IDoc XML</option>
+                      <option value="RETEK_TEXT">Retek-Text</option>
+                    </Form.Select>
+                  </Form.Group>
+                  <Form.Group className="mt-3">
+                    <Form.Label className="small fw-semibold">Direction</Form.Label>
+                    <Form.Select value={selectedDirection} onChange={(e) => setSelectedDirection(e.target.value)} required>
+                      <option value="">Choose direction</option>
+                      <option value="INBOUND">Inbound</option>
+                      <option value="OUTBOUND">Outbound</option>
+                    </Form.Select>
+                  </Form.Group>
                 </div>
 
                 <div className="p-3 rounded-3 border bg-light-subtle">
@@ -841,7 +861,7 @@ const EDITransform = () => {
 
                 <div className="p-3 rounded-3 border bg-light-subtle">
                   <div className="fw-semibold mb-2">Step 3 • Transform</div>
-                  <Button variant="primary" onClick={handleTransform} disabled={!selectedTenant || !selectedType || !file || loading} className="w-100 py-2">
+                  <Button variant="primary" onClick={handleTransform} disabled={!selectedTenant || !selectedType || !selectedOutputFormat || !selectedDirection || !file || loading} className="w-100 py-2">
                     {loading ? (<><Spinner animation="border" size="sm" /> <span className="ms-2">Transforming…</span></>) : '🚀 Transform EDI'}
                   </Button>
                 </div>
