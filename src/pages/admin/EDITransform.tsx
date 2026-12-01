@@ -8,6 +8,8 @@ type SubmissionState = {
   status: 'idle' | 'submitted';
   transformationId: string;
   documentStatus: string;
+  outputFormat: string;
+  direction: string;
   message: string;
   createdAt: string;
   updatedAt: string;
@@ -47,6 +49,8 @@ const EDITransform = () => {
     status: 'idle',
     transformationId: '',
     documentStatus: '',
+    outputFormat: '',
+    direction: '',
     message: '',
     createdAt: '',
     updatedAt: '',
@@ -457,7 +461,7 @@ const EDITransform = () => {
     setLoading(true);
     setError('');
     setActiveArtifact(null);
-    setSubmissionState({ status: 'idle', transformationId: '', documentStatus: '', message: '', createdAt: '', updatedAt: '' });
+    setSubmissionState({ status: 'idle', transformationId: '', documentStatus: '', outputFormat: '', direction: '', message: '', createdAt: '', updatedAt: '' });
 
     try {
       const extension = file.name.split('.').pop()?.toLowerCase() ?? 'txt';
@@ -477,6 +481,14 @@ const EDITransform = () => {
       const uploadedDocument = await documentService.upload(documentPayload, file);
       const fileText = await file.text();
       const builtArtifacts = buildArtifacts(fileText, file.name, selectedType);
+      const isRetekText = selectedOutputFormat === 'RETEK_TEXT';
+      builtArtifacts.idocXml = {
+        ...builtArtifacts.idocXml,
+        title: isRetekText ? 'Retek text' : 'IDOC XML',
+        description: isRetekText ? 'The generated Retek flat-file output.' : 'The final transformed IDOC XML payload.',
+        filename: `${file.name.replace(/\.txt$/i, '')}-${isRetekText ? 'retek' : 'idoc'}.${isRetekText ? 'txt' : 'xml'}`,
+        content: isRetekText ? '' : builtArtifacts.idocXml.content,
+      };
       setArtifactState(builtArtifacts);
       setActiveArtifact('ediText');
 
@@ -491,6 +503,8 @@ const EDITransform = () => {
         status: 'submitted',
         transformationId: documentId,
         documentStatus: effectiveStatus,
+        outputFormat: selectedOutputFormat,
+        direction: selectedDirection,
         message: recognized ? submittedMessage : (jobStatus?.payload ? `Metadata: ${jobStatus.payload}` : submittedMessage),
         createdAt: jobStatus?.createdAt || new Date().toISOString(),
         updatedAt: jobStatus?.updatedAt || new Date().toISOString(),
@@ -514,16 +528,22 @@ const EDITransform = () => {
 
     try {
       if (artifactKind === 'ediXml' || artifactKind === 'idocXml') {
-        const xmlType = artifactKind === 'ediXml' ? 'edixml' : 'idocxml';
-        const xmlContent = await documentService.getTransactionXml(submissionState.transformationId, xmlType);
+        const outputType = artifactKind === 'ediXml'
+          ? 'edixml'
+          : submissionState.outputFormat === 'RETEK_TEXT' ? 'retektext' : 'idocxml';
+        const outputContent = await documentService.getTransactionXml(
+          submissionState.transformationId,
+          outputType,
+          submissionState.direction,
+        );
 
-        if (xmlContent) {
-          const formattedXml = formatXmlContent(xmlContent);
+        if (outputContent) {
+          const content = outputType === 'retektext' ? outputContent : formatXmlContent(outputContent) || outputContent;
           setArtifactState((previous) => ({
             ...previous,
             [artifactKind]: {
               ...previous[artifactKind],
-              content: formattedXml || xmlContent,
+              content,
             },
           }));
           return;
@@ -560,10 +580,11 @@ const EDITransform = () => {
     const fallbackName = artifactKind === 'ediXml'
       ? `${documentId}-edi.xml`
       : artifactKind === 'idocXml'
-        ? `${documentId}-idoc.xml`
+        ? `${documentId}-${submissionState.outputFormat === 'RETEK_TEXT' ? 'retek.txt' : 'idoc.xml'}`
         : artifact.filename;
 
-    const blob = new Blob([artifact.content], { type: artifactKind === 'ediText' ? 'text/plain;charset=utf-8' : 'application/xml;charset=utf-8' });
+    const isTextArtifact = artifactKind === 'ediText' || (artifactKind === 'idocXml' && submissionState.outputFormat === 'RETEK_TEXT');
+    const blob = new Blob([artifact.content], { type: isTextArtifact ? 'text/plain;charset=utf-8' : 'application/xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -689,8 +710,10 @@ const EDITransform = () => {
         status: workflowStepStates.step2 === 'active' ? 'active' : workflowStepStates.step2 === 'completed' ? 'completed' : 'pending',
       },
       {
-        title: '3. EDI XML → IDOC XML',
-        caption: 'Transform the XML into the final IDOC structure',
+        title: submissionState.outputFormat === 'RETEK_TEXT' ? '3. EDI XML → Retek text' : '3. EDI XML → IDOC XML',
+        caption: submissionState.outputFormat === 'RETEK_TEXT'
+          ? 'Map the EDI data into the Retek flat-file layout'
+          : 'Transform the XML into the final IDOC structure',
         startedAt: workflowStage >= 3 ? statusUpdatedAt : undefined,
         duration: workflowStage >= 3 ? stage3DurationLabel : '—',
         status: workflowStepStates.step3 === 'active' ? 'active' : workflowStepStates.step3 === 'completed' ? 'completed' : 'pending',
@@ -773,7 +796,9 @@ const EDITransform = () => {
                       <Button variant="outline-primary" size="sm" onClick={() => void openArtifactModal('ediXml')}>View EDI XML</Button>
                     )}
                     {index === 2 && (
-                      <Button variant="outline-primary" size="sm" onClick={() => void openArtifactModal('idocXml')}>View IDOC XML</Button>
+                      <Button variant="outline-primary" size="sm" onClick={() => void openArtifactModal('idocXml')}>
+                        View {submissionState.outputFormat === 'RETEK_TEXT' ? 'Retek text' : 'IDOC XML'}
+                      </Button>
                     )}
                   </div>
                 )}

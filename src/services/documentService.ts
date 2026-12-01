@@ -124,9 +124,10 @@ export const documentService = {
     }
   },
 
-  getTransactionXml: async (documentId: string, xmlType: 'edixml' | 'idocxml'): Promise<string> => {
+  getTransactionXml: async (documentId: string, xmlType: 'edixml' | 'idocxml' | 'retektext', direction = 'INBOUND'): Promise<string> => {
     try {
       const response = await api.get(`/transaction/xml/${encodeURIComponent(documentId)}/${encodeURIComponent(xmlType)}`, {
+        params: { direction },
         responseType: 'text',
       });
       return typeof response.data === 'string' ? response.data : '';
