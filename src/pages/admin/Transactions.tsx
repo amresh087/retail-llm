@@ -7,9 +7,12 @@ type TransactionHistoryRow = {
   name: string;
   tenant: string;
   transactionTypeCode: string;
+  outputFormat: string;
   status: string;
   updatedAt: string;
 };
+
+type TransactionArtifactType = 'edixml' | 'idocxml' | 'retektext';
 
 const Transactions = () => {
   const [transactions, setTransactions] = useState<TransactionHistoryRow[]>([]);
@@ -19,6 +22,7 @@ const Transactions = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
   const [modalContent, setModalContent] = useState('');
+  const [modalArtifactType, setModalArtifactType] = useState<TransactionArtifactType>('edixml');
   const [modalLoading, setModalLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
@@ -46,6 +50,7 @@ const Transactions = () => {
             name: document.name,
             tenant: document.tenant,
             transactionTypeCode: document.transactionTypeCode || document.type || 'N/A',
+            outputFormat: document.outputFormat || '',
             status: jobStatus?.status || document.status || 'Indexed',
             updatedAt: jobStatus?.updatedAt || '',
           };
@@ -79,16 +84,19 @@ const Transactions = () => {
     }
   };
 
-  const openArtifactModal = async (documentId: string, xmlType: 'edixml' | 'idocxml') => {
+  const openArtifactModal = async (documentId: string, artifactType: TransactionArtifactType) => {
     if (!documentId) return;
 
     setModalLoading(true);
     setModalOpen(true);
-    setModalTitle(xmlType === 'edixml' ? 'EDI XML' : 'IDOC XML');
+    setModalArtifactType(artifactType);
+    setModalTitle(
+      artifactType === 'edixml' ? 'EDI XML' : artifactType === 'retektext' ? 'Retek Flat File' : 'IDOC XML'
+    );
     setModalContent('');
 
     try {
-      const content = await documentService.getTransactionXml(documentId, xmlType);
+      const content = await documentService.getTransactionXml(documentId, artifactType);
       setModalContent(content || 'No artifact available yet.');
     } catch (err) {
       console.error('Unable to load artifact', err);
@@ -167,11 +175,14 @@ const Transactions = () => {
   const handleDownloadArtifact = () => {
     if (!modalContent) return;
 
-    const blob = new Blob([modalContent], { type: 'application/xml;charset=utf-8' });
+    const isRetekText = modalArtifactType === 'retektext';
+    const blob = new Blob([modalContent], {
+      type: isRetekText ? 'text/plain;charset=utf-8' : 'application/xml;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${modalTitle.toLowerCase().replace(/\s+/g, '-')}.xml`;
+    link.download = `${modalTitle.toLowerCase().replace(/\s+/g, '-')}.${isRetekText ? 'txt' : 'xml'}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -268,9 +279,14 @@ const Transactions = () => {
                         variant="outline-secondary"
                         size="sm"
                         className="me-2"
-                        onClick={() => void openArtifactModal(tx.documentId?.trim() || '', 'idocxml')}
+                        onClick={() =>
+                          void openArtifactModal(
+                            tx.documentId?.trim() || '',
+                            tx.outputFormat.toUpperCase() === 'RETEK_TEXT' ? 'retektext' : 'idocxml'
+                          )
+                        }
                       >
-                        IDOC XML
+                        {tx.outputFormat.toUpperCase() === 'RETEK_TEXT' ? 'Retek Flat File' : 'IDOC XML'}
                       </Button>
                       <Button
                         variant="outline-danger"
@@ -322,7 +338,9 @@ const Transactions = () => {
               <Spinner animation="border" size="sm" /> Loading artifact...
             </div>
           ) : (
-            <pre style={{ whiteSpace: 'pre-wrap', fontSize: '0.85rem', maxHeight: '60vh', overflow: 'auto' }}>{formatXmlContent(modalContent)}</pre>
+            <pre style={{ whiteSpace: 'pre-wrap', fontSize: '0.85rem', maxHeight: '60vh', overflow: 'auto' }}>
+              {modalArtifactType === 'retektext' ? modalContent : formatXmlContent(modalContent)}
+            </pre>
           )}
         </Modal.Body>
         <Modal.Footer>
